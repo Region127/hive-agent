@@ -16,3 +16,12 @@ Open a repository issue and comment as the repository owner with `/run Review th
 Hive posts a link to the run and updates that comment when it finishes.
 Jobs for the same issue cannot overlap. GitHub concurrency may replace an older pending run if multiple follow-ups are submitted quickly, so wait for the current run before sending another task.
 Each comment currently starts an independent review. Session branches and checkpoints are a later step.
+
+## Generate an implementation candidate
+
+From Actions → Hive implementation candidate, submit a repository change.
+The planner selects up to three roles and their dependencies. Workers produce
+file updates, independent reviews gate each update, and the integrator assembles
+a candidate in a temporary worktree. The workflow checks Python syntax and patch
+applicability. Download the patch and report from the run artifacts.
+The candidate does not execute generated code or change repository branches.
