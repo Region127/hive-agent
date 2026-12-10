@@ -9,3 +9,10 @@ In repository Settings → Secrets and variables → Actions, set the repository
 From Actions → Hive repository review → Run workflow, enter a repository task. Download `hive-report` from the completed workflow. Keep sensitive prompts out of this public repository.
 
 This first version produces proposals and test plans. It does not apply edits, run apps, persist sessions, or open pull requests.
+
+## Submit a task from GitHub Mobile
+
+Open a repository issue and comment as the repository owner with `/run Review the test coverage`.
+Hive posts a link to the run and updates that comment when it finishes.
+Jobs for the same issue cannot overlap. GitHub concurrency may replace an older pending run if multiple follow-ups are submitted quickly, so wait for the current run before sending another task.
+Each comment currently starts an independent review. Session branches and checkpoints are a later step.

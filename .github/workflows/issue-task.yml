@@ -1,0 +1,68 @@
+name: Hive issue task
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+jobs:
+  review:
+    if: >-
+      github.event.comment.user.login == github.repository_owner &&
+      !github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/run ')
+    concurrency:
+      group: hive-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    env:
+      RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Post run link
+        id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          comment_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" \
+            -f body="Hive is running. [View progress]($RUN_LINK)." --jq .id)
+          printf 'id=%s\n' "$comment_id" >> "$GITHUB_OUTPUT"
+      - name: Plan, delegate and combine
+        env:
+          AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from hive import main
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as source:
+              event = json.load(source)
+          comment = event["comment"]["body"]
+          if not comment.startswith("/run ") or not comment[5:].strip():
+              raise SystemExit("Use /run followed by a repository task.")
+          os.environ["HIVE_TASK"] = comment[5:].strip()
+          main()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-report
+          path: hive-report.md
+          retention-days: 7
+      - name: Update issue status
+        if: always() && steps.status.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ steps.status.outputs.id }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
+            -f body="Hive run status: $JOB_STATUS. [View logs and available artifacts]($RUN_LINK)."
